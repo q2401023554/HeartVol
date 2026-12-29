@@ -36,17 +36,19 @@ export class HttpUtil {
     if (!TokenStore.isLogin()) {
       return Result.fail<string>(401, '请先登录');
     }
-    let fd: number = -1;
     try {
-      fd = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY).fd;
-      const size: number = fileIo.statSync(fd).size;
-      if (size <= 0 || size > 5 * 1024 * 1024) {
-        return Result.fail<string>(400, '图片需在 0~5MB 之间');
+      const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+      let buf: ArrayBuffer;
+      try {
+        const size: number = (await fileIo.stat(file.fd)).size;
+        if (size <= 0 || size > 5 * 1024 * 1024) {
+          return Result.fail<string>(400, '图片需在 0~5MB 之间');
+        }
+        buf = new ArrayBuffer(size);
+        await fileIo.read(file.fd, buf);
+      } finally {
+        await fileIo.close(file);
       }
-      const buf: ArrayBuffer = new ArrayBuffer(size);
-      fileIo.readSync(fd, buf);
-      fileIo.closeSync(fd);
-      fd = -1;
 
       // 文件名带原扩展名（后端按扩展名识别格式；取不到默认 jpg）
       const clean: string = uri.replace(/\\/g, '/');
@@ -88,13 +90,6 @@ export class HttpUtil {
       }
       return Result.ok<string>(BASE_URL + raw.data.url);
     } catch (err) {
-      if (fd >= 0) {
-        try {
-          fileIo.closeSync(fd);
-        } catch (e) {
-          // 已关闭
-        }
-      }
       return Result.fail<string>(500, '上传失败，请检查网络');
     }
   }

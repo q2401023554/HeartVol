@@ -294,30 +294,34 @@ struct CertificatePage {
       ToastUtil.show('保存失败：证书截图未生成');
       return;
     }
-    // ② 相册建资产 —— 授权窗口内第一步做掉（默认命名，兼容性最好）
-    let uri: string = '';
     try {
-      const ctx: common.UIAbilityContext =
-        AppStorage.get('abilityContext') as common.UIAbilityContext;
-      const helper: photoAccessHelper.PhotoAccessHelper =
-        photoAccessHelper.getPhotoAccessHelper(ctx);
-      uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, 'jpg');
-    } catch (err) {
-      ToastUtil.show('保存失败：相册写入未获授权，请重试');
-      return;
-    }
-    // ③ 编码 + 写字节
-    try {
-      const bytes: Uint8Array = await this.packJpeg(pm);
-      const file = fileIo.openSync(uri, fileIo.OpenMode.READ_WRITE);
+      // ② 相册建资产 —— 授权窗口内第一步做掉（默认命名，兼容性最好）
+      let uri: string = '';
       try {
-        fileIo.writeSync(file.fd, bytes.buffer);
-      } finally {
-        fileIo.closeSync(file.fd);
+        const ctx: common.UIAbilityContext =
+          AppStorage.get('abilityContext') as common.UIAbilityContext;
+        const helper: photoAccessHelper.PhotoAccessHelper =
+          photoAccessHelper.getPhotoAccessHelper(ctx);
+        uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, 'jpg');
+      } catch (err) {
+        ToastUtil.show('保存失败：相册写入未获授权，请重试');
+        return;
       }
-      ToastUtil.show('证书已保存到相册');
-    } catch (err) {
-      ToastUtil.show('保存失败：图片编码出错，请重试');
+      // ③ 编码 + 写字节
+      try {
+        const bytes: Uint8Array = await this.packJpeg(pm);
+        const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_WRITE);
+        try {
+          await fileIo.write(file.fd, bytes.buffer);
+        } finally {
+          await fileIo.close(file);
+        }
+        ToastUtil.show('证书已保存到相册');
+      } catch (err) {
+        ToastUtil.show('保存失败：图片编码出错，请重试');
+      }
+    } finally {
+      await pm.release();
     }
   }
 
